@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cálculo de Presupuesto de Cuotas</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080d1a;--card:#0f1728;--card2:#131e30;--card3:#192540;
+  --b:#1e3a5f;--b3:#3b82f6;
+  --hblue:#00b0f0;--hlblue:#5dd5ff;
+  --text:#e2e8f0;--text2:#94a3b8;--text3:#475569;
+  --yellow:#ffd700;--ybg:rgba(255,215,0,0.1);--ybdr:rgba(255,215,0,0.4);
+  --green:#34d399;--red:#f87171;--accent:#38bdf8;
+  --ease-out:cubic-bezier(0.23,1,0.32,1);
+
+  /* Todas las medidas escalan con el viewport */
+  --bar-h: clamp(38px, 4.8vh, 53px);
+  --wrap-pad-v: clamp(7px, 1.2vh, 14px);
+  --wrap-pad-h: clamp(8px, 1vw, 18px);
+  --gap: clamp(5px, 0.96vh, 12px);
+  --tbl-pad: clamp(4px, 0.6vh, 8px) clamp(3px, 0.6vw, 10px);
+  --cell-h: clamp(22px, 3.12vh, 36px);
+  --hdr-h: clamp(17px, 2.16vh, 26px);
+  --sec-hdr-h: clamp(19px, 2.4vh, 29px);
+
+  /* Tipografía fluida (sin cambios) */
+  --fs-xs:  clamp(8px,  0.9vw, 10px);
+  --fs-sm:  clamp(9px,  1.0vw, 11px);
+  --fs-md:  clamp(10px, 1.1vw, 12px);
+  --fs-lbl: clamp(9px,  1.0vw, 11px);
+  --fs-tag: clamp(8px,  0.85vw, 10px);
+  --fs-big: clamp(13px, 1.6vw, 19px);
+  --fs-instr: clamp(10px, 1.05vw, 12.5px);
+  --fs-btn: clamp(9px,  1.0vw, 11px);
+  --fs-bar: clamp(11px, 1.2vw, 14px);
+}
+.day{
+  --bg:#f0f4fb;--card:#fff;--card2:#edf2fb;--card3:#dce8f8;
+  --b:rgba(37,99,235,0.18);--b3:#2563eb;
+  --text:#0f172a;--text2:#334155;--text3:#64748b;
+  --ybg:rgba(255,215,0,0.22);--accent:#0ea5e9;
+}
+html,body{
+  height:100%;overflow:hidden;
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;
+  font-size:var(--fs-md);
+  background:var(--bg);color:var(--text);
+  transition:background 280ms var(--ease-out),color 280ms var(--ease-out);
+}
+
+/* ── TOP BAR ── */
+.bar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 clamp(10px,1.5vw,20px);
+  height:var(--bar-h);
+  background:var(--card);border-bottom:1px solid var(--b);
+  position:relative;z-index:10;
+}
+.bar-title{font-size:var(--fs-bar);font-weight:700;letter-spacing:0.04em;color:var(--text)}
+.bar-right{display:flex;align-items:center;gap:clamp(6px,1vw,14px)}
+.bar-author{font-size:var(--fs-xs);color:var(--text3);font-style:italic}
+.theme-btn{
+  display:flex;align-items:center;gap:5px;
+  background:var(--card2);border:1px solid var(--b);
+  border-radius:20px;padding:clamp(3px,0.4vh,5px) clamp(8px,1vw,12px);cursor:pointer;
+  font-size:var(--fs-btn);color:var(--text2);font-weight:500;
+  transition:background 160ms ease-out,border-color 160ms ease-out,transform 100ms ease-out;
+  user-select:none;
+}
+.theme-btn:hover{border-color:var(--b3);color:var(--text);background:var(--card3)}
+.theme-btn:active{transform:scale(0.97)}
+.dot{
+  width:clamp(5px,0.6vw,8px);height:clamp(5px,0.6vw,8px);border-radius:50%;
+  background:var(--b3);box-shadow:0 0 0 2px rgba(59,130,246,0.25);
+  animation:pulse 2.5s ease-in-out infinite;
+  flex-shrink:0;
+}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 2px rgba(59,130,246,0.25)}50%{box-shadow:0 0 0 5px rgba(59,130,246,0.08)}}
+
+/* ── MAIN WRAP ── */
+.wrap{
+  padding:var(--wrap-pad-v) var(--wrap-pad-h);
+  height:calc(100vh - var(--bar-h));
+  display:flex;flex-direction:column;gap:var(--gap);
+  overflow:hidden;
+}
+
+/* ── SECTIONS ── */
+.sec{
+  background:var(--card);border:1px solid var(--b);border-radius:clamp(5px,0.6vw,9px);
+  overflow:hidden;
+  transition:background 280ms ease-out,border-color 280ms ease-out;
+  animation:fadeUp 320ms var(--ease-out) both;
+}
+.sec:nth-child(1){animation-delay:40ms}
+.sec:nth-child(2){animation-delay:80ms}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+.sec-hdr{display:flex;align-items:stretch;height:var(--sec-hdr-h)}
+.tag{
+  display:flex;align-items:center;
+  padding:0 clamp(7px,1vw,14px);
+  font-size:var(--fs-tag);font-weight:700;
+  text-transform:uppercase;letter-spacing:0.1em;
+  background:var(--hblue);color:#fff;white-space:nowrap;
+}
+
+/* ── TABLES ── */
+table{width:100%;border-collapse:collapse}
+th,td{
+  border:1px solid var(--b);
+  padding:0 clamp(3px,0.4vw,6px);
+  text-align:center;vertical-align:middle;
+  transition:background 200ms ease-out;
+  white-space:nowrap;
+  font-size:var(--fs-sm);
+  height:var(--cell-h);
+}
+th{
+  background:var(--hlblue);color:#082040;
+  font-weight:600;font-size:var(--fs-xs);
+  height:var(--hdr-h);
+}
+.day th{color:#082040}
+td{background:var(--card);color:var(--text)}
+td.lbl{background:var(--card2);color:var(--text2);text-align:right;padding-right:clamp(4px,0.5vw,8px);font-size:var(--fs-xs)}
+td.sep{background:var(--bg)!important;width:clamp(4px,0.4vw,7px);min-width:4px;border:none!important;padding:0}
+
+/* ── CELLS ── */
+.fc{color:var(--accent);font-weight:500}
+.day .fc{color:#1d4ed8}
+.tc{color:var(--accent);font-weight:700}
+.pct{color:var(--green);font-weight:600}
+.npct{color:var(--red)!important;font-weight:600}
+
+/* ── EDITABLE ── */
+.ed-cell{background:var(--ybg)!important;padding:1px!important;border:1px solid var(--ybdr)!important}
+.ed{
+  background:transparent;border:none;outline:none;
+  width:100%;font-size:var(--fs-sm);color:var(--text);
+  text-align:center;padding:0 2px;
+  border-radius:3px;
+  transition:background 120ms ease-out;
+  font-family:inherit;height:100%;
+}
+.day .ed{color:#1a1a00}
+.ed:focus{background:rgba(255,215,0,0.18)}
+.ed-cell:focus-within{
+  box-shadow:0 0 0 1.5px var(--yellow);
+  border-color:var(--yellow)!important;
+  z-index:1;position:relative;
+}
+
+/* ── TWO-COL ── */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap)}
+
+/* ── OBJ CARD ── */
+.obj-card{
+  background:var(--card2);
+  padding:clamp(4px, 0.6vh, 8px) clamp(6px,0.8vw,12px);
+  display:flex;align-items:center;gap:10px;
+  border-top:1px solid var(--b);
+}
+.obj-big{font-size:var(--fs-big);font-weight:800;color:var(--b3);letter-spacing:-0.02em}
+.day .obj-big{color:#1d4ed8}
+.obj-lbl{font-size:var(--fs-xs);color:var(--text3)}
+
+/* ── TOGGLE ROW ── */
+.qrow{
+  display:flex;align-items:center;gap:clamp(8px,1vw,14px);
+  background:var(--card2);border:1px solid var(--b);
+  border-radius:clamp(5px,0.6vw,9px);
+  padding:clamp(5px, 0.72vh, 10px) clamp(8px,1vw,14px);
+  animation:fadeUp 320ms var(--ease-out) 160ms both;
+  flex-shrink:0;
+}
+.qtext{font-size:var(--fs-md);font-weight:600;color:var(--text);flex:1}
+.tog{display:flex;gap:6px}
+.tbtn{
+  padding:clamp(3px,0.4vh,5px) clamp(10px,1.2vw,18px);
+  border-radius:14px;border:1px solid var(--b);
+  font-size:var(--fs-btn);font-weight:600;cursor:pointer;
+  background:transparent;color:var(--text2);
+  transition:background 140ms ease-out,border-color 140ms ease-out,color 140ms ease-out,transform 100ms ease-out;
+}
+.tbtn:hover:not(.tsi):not(.tno){border-color:var(--b3);color:var(--text)}
+.tbtn:active{transform:scale(0.96)}
+.tsi{background:#2563eb;border-color:#2563eb;color:#fff}
+.tno{background:#1e293b;border-color:#334155;color:#94a3b8}
+.day .tno{background:#6b7280;border-color:#9ca3af;color:#fff}
+
+/* ── INSTRUCCIONES ── */
+.instr{
+  background:var(--card);border:1px solid var(--b);
+  border-radius:clamp(5px,0.6vw,9px);
+  padding:clamp(6px, 0.84vh, 12px) clamp(8px,1vw,14px);
+  animation:fadeUp 320ms var(--ease-out) 200ms both;
+  flex-shrink:0;
+}
+.instr-t{
+  font-size:var(--fs-sm);font-weight:700;text-transform:uppercase;
+  letter-spacing:0.1em;color:var(--accent);
+  margin-bottom:clamp(4px,0.6vh,8px);
+}
+.day .instr-t{color:#0ea5e9}
+.instr-grid{
+  display:grid;grid-template-columns:repeat(4,1fr);
+  gap:clamp(2px,0.4vh,5px) clamp(6px,0.8vw,12px);
+}
+.instr-item{display:flex;gap:clamp(4px,0.4vw,7px);align-items:flex-start}
+.inum{color:var(--b3);font-weight:700;font-size:var(--fs-instr);min-width:12px;flex-shrink:0}
+.day .inum{color:#1d4ed8}
+.itxt{font-size:var(--fs-instr);color:var(--text2);line-height:1.4}
+
+/* ── TABLE WRAPPER ── */
+.tbl-wrap{padding:var(--tbl-pad)}
+.tbl-wrap2{padding:var(--tbl-pad);overflow-x:auto}
+
+/* ── ROW VISIBILITY ── */
+.row-gone{display:none}
+</style>
+</head>
+<body id="body">
+
+<div class="bar">
+  <div style="display:flex;align-items:center;gap:clamp(6px,0.8vw,12px)">
+    <div class="dot"></div>
+    <span class="bar-title">Cálculo de Presupuesto de Cuotas</span>
+  </div>
+  <div class="bar-right">
+    <span class="bar-author">Por Roberto Fierro A.</span>
+    <button class="theme-btn" onclick="toggleTheme()">
+      <span id="ti">🌙</span><span id="tl">Modo Noche</span>
+    </button>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <!-- ROW 1: AÑO ANTERIOR + OBJETIVO -->
+  <div class="two-col">
+
+    <div class="sec" style="animation-delay:40ms">
+      <div class="sec-hdr"><div class="tag">AÑO ANTERIOR</div></div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr>
+            <th style="width:clamp(60px,7vw,90px)"></th>
+            <th>Oct</th><th>Nov</th><th>Dic</th>
+            <th>Prom Trim IV</th><th>Venta del Año</th>
+          </tr></thead>
+          <tbody>
+            <tr>
+              <td class="lbl">Venta</td>
+              <td class="ed-cell"><input class="ed" id="b3" value="$2,012,390" onchange="recalc()"></td>
+              <td class="ed-cell"><input class="ed" id="c3" value="$1,967,750" onchange="recalc()"></td>
+              <td class="ed-cell"><input class="ed" id="d3" value="$2,087,768" onchange="recalc()"></td>
+              <td class="fc" id="e3">$2,022,636</td>
+              <td class="ed-cell"><input class="ed" id="f3" value="$23,317,190" onchange="recalc()"></td>
+            </tr>
+            <tr>
+              <td class="lbl">Prom Diario</td>
+              <td class="fc" id="b4">$87,495</td>
+              <td class="fc" id="c4">$103,566</td>
+              <td class="fc" id="d4">$99,417</td>
+              <td class="fc" id="e4">$96,316</td>
+              <td class="fc" id="f4">$92,897</td>
+            </tr>
+            <tr>
+              <td class="lbl">Días Año Ant.</td>
+              <td>23</td><td>19</td><td>21</td>
+              <td class="fc" id="e5">63</td>
+              <td>251</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="sec" style="animation-delay:80ms">
+      <div class="sec-hdr"><div class="tag">OBJETIVO AÑO ACTUAL</div></div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr>
+            <th>Prom Diario Año</th>
+            <th>% Objetivo en el Año</th>
+          </tr></thead>
+          <tbody>
+            <tr>
+              <td class="fc" id="i3">$99,399</td>
+              <td class="ed-cell"><input class="ed" id="j3" value="7.0%" onchange="recalc()"></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="obj-card">
+        <div>
+          <div class="obj-lbl">Objetivo Total Calculado</div>
+          <div class="obj-big" id="obj-total">$24,949,393</div>
+        </div>
+        <div style="font-size:var(--fs-sm);color:var(--green);font-weight:700;margin-left:auto" id="obj-pct">+7.0% vs año ant.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AÑO ACTUAL -->
+  <div class="sec" style="animation-delay:120ms">
+    <div class="sec-hdr"><div class="tag">AÑO ACTUAL</div></div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th style="width:clamp(55px,6vw,80px)">Mes</th>
+          <th>Prom Diario</th><th>Días Ene</th><th>Cuota Ene</th>
+          <th class="sep"></th>
+          <th>Ref. Ene</th><th>Mes tras Mes</th>
+          <th class="sep"></th>
+          <th>Feb</th><th>Mar</th><th>Abr</th><th>May</th><th>Jun</th>
+          <th class="sep"></th>
+          <th>Jul</th><th>Ago</th><th>Sep</th><th>Oct</th><th>Nov</th><th>Dic</th>
+        </tr></thead>
+        <tbody>
+          <tr>
+            <td class="lbl">Enero</td>
+            <td class="fc" id="b9">$95,238</td>
+            <td>21</td>
+            <td class="ed-cell"><input class="ed" id="d9" value="$2,000,000" onchange="recalc()"></td>
+            <td class="sep"></td>
+            <td class="fc" id="d12">$96,249</td>
+            <td class="ed-cell"><input class="ed" id="d15" value="450" onchange="recalc()"></td>
+            <td class="sep"></td>
+            <td class="fc" id="b10s">—</td><td class="fc" id="b11s">—</td>
+            <td class="fc" id="b12s">—</td><td class="fc" id="b13s">—</td><td class="fc" id="b14s">—</td>
+            <td class="sep"></td>
+            <td class="fc" id="b15s">—</td><td class="fc" id="b16s">—</td>
+            <td class="fc" id="b17s">—</td><td class="fc" id="b18s">—</td>
+            <td class="fc" id="b19s">—</td><td class="fc" id="b20s">—</td>
+          </tr>
+          <tr>
+            <td class="lbl">Feb (real)</td>
+            <td class="ed-cell"><input class="ed" id="b10" value="$97,100" onchange="recalc()"></td>
+            <td colspan="18"></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TOGGLE -->
+  <div class="qrow">
+    <div class="qtext">¿Quieres Editar Cuotas Por Mes?</div>
+    <div class="tog">
+      <button class="tbtn" id="bsi" onclick="setMode('si')">Sí</button>
+      <button class="tbtn tno" id="bno" onclick="setMode('no')">No</button>
+    </div>
+  </div>
+
+  <!-- CUOTAS DEL AÑO -->
+  <div class="sec" style="animation-delay:160ms">
+    <div class="sec-hdr"><div class="tag">CUOTAS DEL AÑO</div></div>
+    <div class="tbl-wrap2">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:clamp(75px,8vw,110px)">Fila</th>
+            <th>Feb</th><th>Mar</th>
+            <th class="sep"></th>
+            <th>Abr</th><th>May</th><th>Jun</th>
+            <th class="sep"></th>
+            <th>Jul</th><th>Ago</th><th>Sep</th>
+            <th class="sep"></th>
+            <th>Oct</th><th>Nov</th><th>Dic</th>
+            <th>Total Año</th><th>%</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="lbl">Días / Mes</td>
+            <td class="ed-cell"><input class="ed" id="f9" type="number" value="19" onchange="recalc()"></td>
+            <td class="ed-cell"><input class="ed" id="g9" type="number" value="21" onchange="recalc()"></td>
+            <td class="sep"></td>
+            <td class="ed-cell"><input class="ed" id="i9" type="number" value="20" onchange="recalc()"></td>
+            <td class="ed-cell"><input class="ed" id="j9" type="number" value="20" onchange="recalc()"></td>
+            <td class="ed-cell"><input class="ed" id="k9" type="number" value="22" onchange="recalc()"></td>
+            <td class="sep"></td>
+            <td class="ed-cell"><input class="ed" id="m9" type="number" value="23" onchange="recalc()"></td>
+            <td class="ed-cell"><input class="ed" id="n9" type="number" value="21" onchange="recalc()"></td>
+            <td class="ed-cell"><input class="ed" id="o9" type="number" value="21" onchange="recalc()"></td>
+            <td class="sep"></td>
+            <td class="ed-cell"><input class="ed" id="q9" type="number" value="22" onchange="recalc()"></td>
+            <td class="ed-cell"><input class="ed" id="r9" type="number" value="20" onchange="recalc()"></td>
+            <td class="ed-cell"><input class="ed" id="s9" type="number" value="21" onchange="recalc()"></td>
+            <td></td><td></td>
+          </tr>
+          <tr>
+            <td class="lbl">Ajuste %</td>
+            <td class="ed-cell"><input class="ed" id="f10" value="0%" onchange="recalc()"></td>
+            <td class="ed-cell"><input class="ed" id="g10" value="0.0%" onchange="recalc()"></td>
+            <td class="sep"></td>
+            <td class="ed-cell"><input class="ed" id="i10" value="-1.0%" onchange="recalc()"></td>
+            <td class="ed-cell"><input class="ed" id="j10" value="0.0%" onchange="recalc()"></td>
+            <td class="ed-cell"><input class="ed" id="k10" value="0.0%" onchange="recalc()"></td>
+            <td class="sep"></td>
+            <td class="ed-cell"><input class="ed" id="m10" value="0%" onchange="recalc()"></td>
+            <td class="ed-cell"><input class="ed" id="n10" value="-1.5%" onchange="recalc()"></td>
+            <td class="ed-cell"><input class="ed" id="o10" value="-1.5%" onchange="recalc()"></td>
+            <td class="sep"></td>
+            <td class="ed-cell"><input class="ed" id="q10" value="0.5%" onchange="recalc()"></td>
+            <td class="ed-cell"><input class="ed" id="r10" value="2.0%" onchange="recalc()"></td>
+            <td class="ed-cell"><input class="ed" id="s10" value="1.5%" onchange="recalc()"></td>
+            <td class="fc tc" id="u10">0%</td>
+            <td></td>
+          </tr>
+          <tr id="r11">
+            <td class="lbl">Cuota S/Redondeo</td>
+            <td class="fc" id="f11"></td><td class="fc" id="g11"></td><td class="sep"></td>
+            <td class="fc" id="i11"></td><td class="fc" id="j11"></td><td class="fc" id="k11"></td><td class="sep"></td>
+            <td class="fc" id="m11"></td><td class="fc" id="n11"></td><td class="fc" id="o11"></td><td class="sep"></td>
+            <td class="fc" id="q11"></td><td class="fc" id="r11c"></td><td class="fc" id="s11"></td>
+            <td class="fc tc" id="t11"></td><td></td>
+          </tr>
+          <tr id="r13">
+            <td class="lbl">Cuota C/Redondeo</td>
+            <td class="fc" id="f13"></td><td class="fc" id="g13"></td><td class="sep"></td>
+            <td class="fc" id="i13"></td><td class="fc" id="j13"></td><td class="fc" id="k13"></td><td class="sep"></td>
+            <td class="fc" id="m13"></td><td class="fc" id="n13"></td><td class="fc" id="o13"></td><td class="sep"></td>
+            <td class="fc" id="q13"></td><td class="fc" id="r13c"></td><td class="fc" id="s13"></td>
+            <td class="fc tc" id="t13"></td>
+            <td class="pct" id="u13"></td>
+          </tr>
+          <tr id="r15" class="row-gone">
+            <td class="lbl">Cuota S/Redondeo</td>
+            <td class="fc" id="f15"></td><td class="fc" id="g15"></td><td class="sep"></td>
+            <td class="fc" id="i15"></td><td class="fc" id="j15"></td><td class="fc" id="k15"></td><td class="sep"></td>
+            <td class="fc" id="m15"></td><td class="fc" id="n15"></td><td class="fc" id="o15"></td><td class="sep"></td>
+            <td class="fc" id="q15"></td><td class="fc" id="r15c"></td><td class="fc" id="s15"></td>
+            <td class="fc tc" id="t15"></td><td></td>
+          </tr>
+          <tr id="r17" class="row-gone">
+            <td class="lbl">Cuota C/Redondeo</td>
+            <td class="fc" id="f17"></td><td class="fc" id="g17"></td><td class="sep"></td>
+            <td class="fc" id="i17"></td><td class="fc" id="j17"></td><td class="fc" id="k17"></td><td class="sep"></td>
+            <td class="fc" id="m17"></td><td class="fc" id="n17"></td><td class="fc" id="o17"></td><td class="sep"></td>
+            <td class="fc" id="q17"></td><td class="fc" id="r17c"></td><td class="fc" id="s17"></td>
+            <td class="fc tc" id="t17"></td>
+            <td class="pct" id="u17"></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- INSTRUCCIONES -->
+  <div class="instr" style="animation-delay:200ms">
+    <div class="instr-t">📋 Instrucciones</div>
+    <div class="instr-grid">
+      <div class="instr-item"><span class="inum">1.</span><span class="itxt">Llenar celdas amarillas de AÑO ANTERIOR (Oct, Nov, Dic y Venta del Año).</span></div>
+      <div class="instr-item"><span class="inum">2.</span><span class="itxt">Llenar el % del Objetivo del Año en la sección OBJETIVO AÑO ACTUAL.</span></div>
+      <div class="instr-item"><span class="inum">3.</span><span class="itxt">Llenar Cuota Real Enero y la venta real de Febrero en AÑO ACTUAL.</span></div>
+      <div class="instr-item"><span class="inum">4.</span><span class="itxt">Llenar días de cada mes (por única ocasión) en CUOTAS DEL AÑO.</span></div>
+      <div class="instr-item"><span class="inum">5.</span><span class="itxt">Decidir si ajustas cuotas por mes (botón Sí/No) y llenar % de ajuste.</span></div>
+      <div class="instr-item"><span class="inum">6.</span><span class="itxt">Llenar Mes tras Mes (incremento de prom. diario mensual) en AÑO ACTUAL.</span></div>
+      <div class="instr-item"><span class="inum">7.</span><span class="itxt">Las celdas en azul se calculan automáticamente con las fórmulas del modelo.</span></div>
+      <div class="instr-item"><span class="inum">8.</span><span class="itxt">Copiar las cuotas de <strong>Cuota C/Redondeo</strong> de la sección CUOTAS DEL AÑO.</span></div>
+    </div>
+  </div>
+
+</div>
+
+<style>
+/* ── MICROANIMACIONES EMIL-STYLE ── */
+
+/* Ripple en botones toggle */
+.tbtn{position:relative;overflow:hidden}
+.tbtn::after{
+  content:'';position:absolute;inset:0;border-radius:inherit;
+  background:rgba(255,255,255,0.15);
+  transform:scale(0);opacity:0;
+  transition:transform 400ms cubic-bezier(0.23,1,0.32,1),opacity 400ms ease-out;
+}
+.tbtn:active::after{transform:scale(2.5);opacity:0;transition:none}
+
+/* Shimmer on theme button hover */
+.theme-btn{position:relative;overflow:hidden}
+.theme-btn::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,0.08),transparent);
+  transform:translateX(-100%);
+  transition:transform 500ms ease-out;
+  pointer-events:none;
+}
+.theme-btn:hover::before{transform:translateX(100%)}
+
+/* Focus ring animation on editable cells */
+.ed-cell{transition:box-shadow 180ms cubic-bezier(0.23,1,0.32,1),border-color 180ms ease-out}
+.ed-cell:focus-within{
+  box-shadow:0 0 0 2px rgba(255,215,0,0.35),0 0 12px rgba(255,215,0,0.12)!important;
+}
+
+/* Formula cell flash: yellow → accent on update */
+@keyframes flashVal{
+  0%{color:var(--yellow);transform:scale(1.04)}
+  60%{color:var(--accent)}
+  100%{color:inherit;transform:scale(1)}
+}
+.fc-flash{animation:flashVal 380ms cubic-bezier(0.23,1,0.32,1)}
+
+/* Active toggle spring */
+@keyframes btnSpring{
+  0%{transform:scale(1)}
+  40%{transform:scale(0.93)}
+  75%{transform:scale(1.05)}
+  100%{transform:scale(1)}
+}
+.btn-spring{animation:btnSpring 340ms cubic-bezier(0.23,1,0.32,1)}
+
+/* Dot pulse glow on recalc */
+@keyframes dotPing{
+  0%{box-shadow:0 0 0 2px rgba(59,130,246,0.25)}
+  40%{box-shadow:0 0 0 7px rgba(59,130,246,0.35)}
+  100%{box-shadow:0 0 0 2px rgba(59,130,246,0.25)}
+}
+.dot-ping{animation:dotPing 500ms cubic-bezier(0.23,1,0.32,1)}
+
+/* Row appear when toggling Sí/No */
+@keyframes rowIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.row-appear{animation:rowIn 260ms cubic-bezier(0.23,1,0.32,1) both}
+
+/* Obj-big counter glow */
+@keyframes bigGlow{
+  0%{text-shadow:0 0 0 transparent}
+  50%{text-shadow:0 0 16px rgba(59,130,246,0.5)}
+  100%{text-shadow:none}
+}
+.big-glow{animation:bigGlow 600ms ease-out}
+</style>
+
+<script>
+let isDark=true,editMode='no';
+const $=id=>document.getElementById(id);
+
+/* ── THEME ── */
+function toggleTheme(){
+  isDark=!isDark;
+  document.getElementById('body').classList.toggle('day',!isDark);
+  $('ti').textContent=isDark?'🌙':'☀️';
+  $('tl').textContent=isDark?'Modo Noche':'Modo Día';
+}
+
+/* ── FORMAT HELPERS ── */
+const pm=s=>parseFloat(String(s).replace(/[$,\s]/g,''))||0;
+const pp=s=>parseFloat(String(s).replace(/[%\s]/g,''))/100||0;
+const fm=v=>'$'+Math.round(v).toLocaleString('es-MX');
+const fp=(v,d=1)=>(v>=0?'+':'')+((v*100).toFixed(d))+'%';
+
+/* ── INPUT AUTO-FORMAT ── */
+const MONEY_IDS=['b3','c3','d3','f3','d9','b10'];
+const PCT_IDS=['j3','f10','g10','i10','j10','k10','m10','n10','o10','q10','r10','s10'];
+
+function applyMoneyFmt(el){
+  const raw=pm(el.value);
+  if(!isNaN(raw)&&raw!==0) el.value=fm(raw);
+}
+function applyPctFmt(el){
+  const s=String(el.value).replace(/[%\s]/g,'');
+  const n=parseFloat(s);
+  if(!isNaN(n)) el.value=n.toFixed(n%1===0?1:Math.min(2,s.split('.')[1]?.length||1))+'%';
+}
+
+function attachFormatters(){
+  MONEY_IDS.forEach(id=>{
+    const el=$(id); if(!el)return;
+    el.addEventListener('focus',()=>{ el.value=String(pm(el.value)||''); });
+    el.addEventListener('blur',()=>{ applyMoneyFmt(el); recalc(); });
+    el.addEventListener('keydown',e=>{ if(e.key==='Enter'){el.blur()} });
+  });
+  PCT_IDS.forEach(id=>{
+    const el=$(id); if(!el)return;
+    el.addEventListener('focus',()=>{ el.value=String(el.value).replace('%','').trim(); });
+    el.addEventListener('blur',()=>{ applyPctFmt(el); recalc(); });
+    el.addEventListener('keydown',e=>{ if(e.key==='Enter'){el.blur()} });
+  });
+  ['f9','g9','i9','j9','k9','m9','n9','o9','q9','r9','s9','d15'].forEach(id=>{
+    const el=$(id); if(!el)return;
+    el.addEventListener('blur',()=>recalc());
+    el.addEventListener('keydown',e=>{ if(e.key==='Enter'){el.blur()} });
+  });
+}
+
+/* ── ANIMATED SET VALUE ── */
+function sv(id,txt,cls){
+  const el=$(id);if(!el)return;
+  const same=txt===el.textContent;
+  if(cls)el.className=cls;
+  if(same)return;
+  el.classList.remove('fc-flash');
+  void el.offsetWidth;
+  el.textContent=txt;
+  el.classList.add('fc-flash');
+}
+
+function gv(id){const el=$(id);if(!el)return 0;return el.tagName==='INPUT'?el.value:el.textContent}
+
+/* ── TOGGLE MODE ── */
+function setMode(m){
+  editMode=m;
+  const bsi=$('bsi'),bno=$('bno');
+  bsi.className='tbtn'+(m==='si'?' tsi':'');
+  bno.className='tbtn'+(m==='no'?' tno':'');
+  const clicked=m==='si'?bsi:bno;
+  clicked.classList.remove('btn-spring');
+  void clicked.offsetWidth;
+  clicked.classList.add('btn-spring');
+  const adj=(m==='si');
+  ['r11','r13'].forEach(id=>{
+    const r=$(id);r.classList.toggle('row-gone',adj);
+    if(!adj){r.classList.remove('row-appear');void r.offsetWidth;r.classList.add('row-appear')}
+  });
+  ['r15','r17'].forEach(id=>{
+    const r=$(id);r.classList.toggle('row-gone',!adj);
+    if(adj){r.classList.remove('row-appear');void r.offsetWidth;r.classList.add('row-appear')}
+  });
+  recalc();
+}
+
+/* ── RECALC ── */
+function pingDot(){
+  const d=document.querySelector('.dot');
+  d.classList.remove('dot-ping');void d.offsetWidth;d.classList.add('dot-ping');
+}
+
+function recalc(){
+  pingDot();
+  const B3=pm(gv('b3')),C3=pm(gv('c3')),D3=pm(gv('d3')),F3=pm(gv('f3'));
+  const E3=(B3+C3+D3)/3,E5=63;
+  const B4=B3/23,C4=C3/19,D4=D3/21,E4=(E3*3)/E5,F4=F3/251;
+  sv('e3',fm(E3));sv('b4',fm(B4));sv('c4',fm(C4));sv('d4',fm(D4));sv('e4',fm(E4));sv('f4',fm(F4));
+  const J3=pp(gv('j3')),I3=F4*(J3+1);
+  sv('i3',fm(I3));
+  const objEl=$('obj-total'),objTxt=fm(I3*251);
+  if(objEl.textContent!==objTxt){
+    objEl.textContent=objTxt;
+    objEl.classList.remove('big-glow');void objEl.offsetWidth;objEl.classList.add('big-glow');
+  }
+  const op=$('obj-pct');op.textContent=fp(J3,1)+' vs año ant.';op.style.color=J3>=0?'var(--green)':'var(--red)';
+  const D9=pm(gv('d9')),D15r=parseFloat(gv('d15'))||450,B10=pm(gv('b10'));
+  sv('b9',fm(D9/21));
+  sv('d12',fm(((I3-F4)/2)+F4));
+  const Bs=[B10,B10+D15r,B10+2*D15r,B10+3*D15r,B10+4*D15r,B10+5*D15r,B10+6*D15r,B10+7*D15r,B10+8*D15r,B10+9*D15r,B10+10*D15r];
+  ['b10s','b11s','b12s','b13s','b14s','b15s','b16s','b17s','b18s','b19s','b20s'].forEach((id,i)=>sv(id,fm(Bs[i])));
+  const F9=+gv('f9')||19,G9=+gv('g9')||21,I9=+gv('i9')||20,J9=+gv('j9')||20,K9=+gv('k9')||22;
+  const M9=+gv('m9')||23,N9=+gv('n9')||21,O9=+gv('o9')||21,Q9=+gv('q9')||22,R9=+gv('r9')||20,S9=+gv('s9')||21;
+  const F10=pp(gv('f10')),G10=pp(gv('g10')),I10=pp(gv('i10')),J10=pp(gv('j10')),K10=pp(gv('k10'));
+  const M10=pp(gv('m10')),N10=pp(gv('n10')),O10=pp(gv('o10')),Q10=pp(gv('q10')),R10=pp(gv('r10')),S10=pp(gv('s10'));
+  sv('u10',((F10+G10+I10+J10+K10+M10+N10+O10+Q10+R10+S10)*100).toFixed(1)+'%','fc tc');
+  const [B11,B12,B13,B14,B15,B16,B17,B18,B19,B20]=Bs.slice(1);
+  const F11=B10*F9,G11=B11*G9,I11=B12*I9,J11=B13*J9,K11=B14*K9;
+  const M11=B15*M9,N11=B16*N9,O11=B17*O9,Q11=B18*Q9,R11=B19*R9,S11=B20*S9;
+  const T11=F11+G11+I11+J11+K11+M11+N11+O11+Q11+R11+S11+D9;
+  ['f11','g11','i11','j11','k11','m11','n11','o11','q11','s11'].forEach((id,i)=>sv(id,fm([F11,G11,I11,J11,K11,M11,N11,O11,Q11,S11][i])));
+  sv('r11c',fm(R11));sv('t11',fm(T11),'fc tc');
+  const rnd=v=>Math.round(v/1e3)*1e3;
+  const [F13,G13,I13,J13,K13,M13,N13,O13,Q13,R13,S13]=[F11,G11,I11,J11,K11,M11,N11,O11,Q11,R11,S11].map(rnd);
+  const T13=F13+G13+I13+J13+K13+M13+N13+O13+Q13+R13+S13+D9,U13=T11/F3-1;
+  ['f13','g13','i13','j13','k13','m13','n13','o13','q13','s13'].forEach((id,i)=>sv(id,fm([F13,G13,I13,J13,K13,M13,N13,O13,Q13,S13][i])));
+  sv('r13c',fm(R13));sv('t13',fm(T13),'fc tc');
+  const u13=$('u13');u13.textContent=fp(U13,2);u13.className=U13>=0?'pct':'npct';
+  const F15=F11*(1+F10),G15=G11*(1+G10),I15=I11*(1+I10),J15=J11*(1+J10),K15=K11*(1+K10);
+  const M15=M11*(1+M10),N15=N11*(1+N10),O15=O11*(1+O10),Q15=Q11*(1+Q10),R15=R11*(1+R10),S15=S11*(1+S10);
+  const T15=F15+G15+I15+J15+K15+M15+N15+O15+Q15+R15+S15+D9;
+  ['f15','g15','i15','j15','k15','m15','n15','o15','q15','s15'].forEach((id,i)=>sv(id,fm([F15,G15,I15,J15,K15,M15,N15,O15,Q15,S15][i])));
+  sv('r15c',fm(R15));sv('t15',fm(T15),'fc tc');
+  const [F17,G17,I17,J17,K17,M17,N17,O17,Q17,R17,S17]=[F15,G15,I15,J15,K15,M15,N15,O15,Q15,R15,S15].map(rnd);
+  const T17=F17+G17+I17+J17+K17+M17+N17+O17+Q17+R17+S17+D9,U17=T17/F3-1;
+  ['f17','g17','i17','j17','k17','m17','n17','o17','q17','s17'].forEach((id,i)=>sv(id,fm([F17,G17,I17,J17,K17,M17,N17,O17,Q17,S17][i])));
+  sv('r17c',fm(R17));sv('t17',fm(T17),'fc tc');
+  const u17=$('u17');u17.textContent=fp(U17,2);u17.className=U17>=0?'pct':'npct';
+}
+
+/* ── INIT ── */
+MONEY_IDS.forEach(id=>{const el=$(id);if(el)applyMoneyFmt(el)});
+PCT_IDS.forEach(id=>{const el=$(id);if(el)applyPctFmt(el)});
+attachFormatters();
+recalc();
+</script>
+</body>
+</html>
